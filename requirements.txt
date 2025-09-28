@@ -1,0 +1,30 @@
+# AsyncIO Performance Testing Project Requirements
+# Basic AsyncIO demo chỉ cần Python built-in modules
+
+# Không cần external dependencies cho demo này
+
+# HTTP Client Library
+aiohttp>=3.8.0
+# Nếu muốn mở rộng sau này có thể thêm:
+# aiohttp>=3.8.5     # cho HTTP async client/server
+
+# Web Frameworks for Server Testing
+# websockets>=11.0.3 # cho WebSocket connections
+tornado>=6.2
+# aiofiles>=23.2.0   # cho file I/O async
+twisted>=22.10.0
+
+# Additional async utilities
+asyncio-mqtt>=0.13.0
+
+# Testing and benchmarking
+pytest>=7.0.0
+pytest-asyncio>=0.21.0
+
+# Optional: For better terminal output
+colorama>=0.4.6
+rich>=13.0.0
+
+# Optional: For data analysis
+numpy>=1.24.0
+matplotlib>=3.6.0
