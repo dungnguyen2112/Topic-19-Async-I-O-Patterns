@@ -57,24 +57,12 @@ class MainHandler(BaseHandler):
         self.write(response)
 
 
-class HelloHandler(BaseHandler):
-    """Handler cho /hello endpoint"""
-    
-    async def get(self):
-        name = self.get_argument("name", "World")
-        response = {
-            "status": "ok",
-            "message": f"Xin chào, {name}! 👋",
-            "timestamp": datetime.utcnow().isoformat() + "Z",
-            "request_id": total_requests
-        }
-        self.write(response)
-
-
 class ApiDataHandler(BaseHandler):
-    """Handler cho /api/data endpoint"""
+    """Handler cho /data endpoint"""
     
-    async def get(self):
+    async def post(self):
+        # data = json.loads(self.request.body)
+        # print(data)
         # Simulate some data processing
         await asyncio.sleep(0.01)  # Small delay to simulate work
         
@@ -90,27 +78,6 @@ class ApiDataHandler(BaseHandler):
             },
             "timestamp": datetime.utcnow().isoformat() + "Z",
             "processing_time": "0.01s"
-        }
-        self.write(response)
-
-
-class StatusHandler(BaseHandler):
-    """Handler cho /status endpoint"""
-    
-    async def get(self):
-        uptime = time.time() - start_time
-        response = {
-            "status": "healthy",
-            "server": "Tornado",
-            "version": tornado.version,
-            "uptime": f"{uptime:.2f}s",
-            "statistics": {
-                "total_requests": total_requests,
-                "active_connections": active_connections,
-                "requests_per_second": total_requests / uptime if uptime > 0 else 0
-            },
-            "endpoints": ["/", "/hello", "/api/data", "/status"],
-            "timestamp": datetime.utcnow().isoformat() + "Z"
         }
         self.write(response)
 
@@ -139,6 +106,7 @@ def make_app():
     return tornado.web.Application([
         (r"/", MainHandler),
         (r"/sleep", SleepHandler),
+        (r"/data", ApiDataHandler)
     ], debug=True)
 
 
@@ -158,6 +126,7 @@ async def main():
     print(f"Available endpoints:")
     print(f"   • GET /          - Server info")
     print(f"   • GET /sleep     - Sleep test endpoint")
+    print(f"   • POST /data     - Test api with request body")
     print("=" * 60)
     print("Nhấn Ctrl+C để dừng server...")
     
@@ -168,6 +137,8 @@ async def main():
 if __name__ == "__main__":
     try:
         tornado.ioloop.IOLoop.current().run_sync(main)
+        tornado.ioloop.IOLoop.current().start()
     except KeyboardInterrupt:
         print("\nServer stopped by user")
         print("Goodbye!")
+        tornado.ioloop.IOLoop.current().stop()

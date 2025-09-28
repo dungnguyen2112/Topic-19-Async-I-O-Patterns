@@ -2,9 +2,8 @@
 import argparse
 import asyncio
 import aiohttp
-import random
 import time
-from typing import Any, Optional
+from typing import Optional
 
 HOST = "127.0.0.1"
 PORT = 8081
@@ -17,12 +16,10 @@ DEFAULT_MODE = "get"
 # Các endpoint để test Tornado server
 ENDPOINTS = [
     "/",
-    "/hello",
-    "/api/data",
-    "/status",
+    "/sleep?seconds=0.05"
 ]
 
-MODE_CHOICES = ("mix", "get", "hello", "api")
+MODE_CHOICES = ("get", "sleep", "data")
 
 
 def make_url_supplier(mode: str):
@@ -30,14 +27,12 @@ def make_url_supplier(mode: str):
     base_url = f"http://{HOST}:{PORT}"
     if mode == "get":
         return lambda _client_id: f"{base_url}/"
-    if mode == "hello":
-        return lambda client_id: f"{base_url}/hello?name=client{client_id}"
-    if mode == "api":
-        return lambda _client_id: f"{base_url}/api/data"
-    return lambda _client_id: f"{base_url}{random.choice(ENDPOINTS)}"
+    if mode == "sleep":
+        return lambda client_id: f"{base_url}/sleep?seconds=0.05"
+    return lambda _client_id: f"{base_url}/data"
 
 
-async def single_client(client_id, url_supplier, session: aiohttp.ClientSession):
+async def single_client(client_id, url_supplier, session: aiohttp.ClientSession, mode: str = "get"):
     """Một client gửi một yêu cầu HTTP và đo thời gian thực hiện"""
     try:
         start_time = time.time()
@@ -45,14 +40,22 @@ async def single_client(client_id, url_supplier, session: aiohttp.ClientSession)
         # Tạo URL cho request
         url = url_supplier(client_id)
         
-        # Gửi HTTP request
-        request_start = time.time()
-        async with session.get(url) as response:
-            content = await response.text()
-            total_time = time.time() - start_time
-            
-            print(f"Client {client_id:5d}: {response.status} | URL: {url} | Time: {total_time:.3f}s | Length: {len(content)}")
-            return total_time
+        if(mode == "data"):
+            async with session.post(url, json={"message": "abc"}) as response:
+                content = await response.text()
+                # print(content)
+                total_time = time.time() - start_time
+                
+                print(f"Client {client_id:5d}: {response.status} | URL: {url} | Time: {total_time:.3f}s | Length: {len(content)}")
+                return total_time
+        else:
+            async with session.get(url) as response:
+                content = await response.text()
+                # print(content)
+                total_time = time.time() - start_time
+                
+                print(f"Client {client_id:5d}: {response.status} | URL: {url} | Time: {total_time:.3f}s | Length: {len(content)}")
+                return total_time
         
     except Exception as e:
         print(f"Client {client_id:5d}: ERROR - {e}")
@@ -65,12 +68,13 @@ async def run_with_retries(
     session: aiohttp.ClientSession,
     semaphore: asyncio.Semaphore,
     max_retries: int,
+    mode: str = "get"
 ) -> Optional[float]:
     attempt = 0
     while attempt <= max_retries:
         attempt += 1
         async with semaphore:
-            result = await single_client(client_id, url_supplier, session)
+            result = await single_client(client_id, url_supplier, session, mode)
         if result is not None:
             return result
         if attempt <= max_retries:
@@ -80,7 +84,7 @@ async def run_with_retries(
 
 async def concurrent_test(
     num_clients=50,
-    mode: str = "mix",
+    mode: str = "get",
     batch_size: Optional[int] = None,
     max_retries: int = DEFAULT_RETRIES,
     max_concurrency: int = MAX_CONCURRENCY,
@@ -103,7 +107,7 @@ async def concurrent_test(
             batch_end = min(batch_start + effective_batch, num_clients + 1)
             batch_range = range(batch_start, batch_end)
             tasks = [
-                run_with_retries(client_id, url_supplier, session, semaphore, max_retries)
+                run_with_retries(client_id, url_supplier, session, semaphore, max_retries, mode)
                 for client_id in batch_range
             ]
             batch_results = await asyncio.gather(*tasks, return_exceptions=True)
